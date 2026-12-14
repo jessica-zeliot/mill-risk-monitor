@@ -1,0 +1,24 @@
+{
+  "_note": "International Paper US mills from public sources (company site, press releases), checked December 2026. Coordinates are approximate (about 2 km), which is fine for weather-alert points and river-gauge search. Edit this file to add or remove sites; every stage reads it at start-up. flood_stage_ft lets you pin a gauge's official NWS flood stage (look it up at water.noaa.gov); without it the river score uses rate of rise only. The two SIM entries belong to the offline scenario's simulated gauges.",
+  "gauge_radius_km": 40,
+  "mills": [
+    {"id": "bogalusa",     "name": "Bogalusa",            "state": "LA", "lat": 30.785, "lon": -89.860, "type": "Containerboard", "river": "Pearl River", "label": "left"},
+    {"id": "cantonment",   "name": "Pensacola (Cantonment)", "state": "FL", "lat": 30.600, "lon": -87.318, "type": "Containerboard", "river": "Escambia River"},
+    {"id": "cedar-rapids", "name": "Cedar Rapids",        "state": "IA", "lat": 41.937, "lon": -91.690, "type": "Containerboard", "river": "Cedar River"},
+    {"id": "henderson",    "name": "Henderson",           "state": "KY", "lat": 37.810, "lon": -87.560, "type": "Recycled containerboard", "river": "Ohio River"},
+    {"id": "mansfield",    "name": "Mansfield",           "state": "LA", "lat": 32.050, "lon": -93.620, "type": "Containerboard", "river": "Red River basin", "label": "left"},
+    {"id": "maysville",    "name": "Maysville",           "state": "KY", "lat": 38.640, "lon": -83.740, "type": "Recycled containerboard", "river": "Ohio River"},
+    {"id": "pine-hill",    "name": "Pine Hill",           "state": "AL", "lat": 31.990, "lon": -87.560, "type": "Containerboard", "river": "Alabama River"},
+    {"id": "prattville",   "name": "Prattville",          "state": "AL", "lat": 32.440, "lon": -86.430, "type": "Containerboard", "river": "Alabama River"},
+    {"id": "riverdale",    "name": "Riverdale (Selma)",   "state": "AL", "lat": 32.390, "lon": -87.120, "type": "Containerboard (conversion)", "river": "Alabama River"},
+    {"id": "rome",         "name": "Rome",                "state": "GA", "lat": 34.210, "lon": -85.270, "type": "Containerboard", "river": "Coosa River"},
+    {"id": "springfield",  "name": "Springfield",         "state": "OR", "lat": 44.055, "lon": -122.950, "type": "Containerboard", "river": "McKenzie River"},
+    {"id": "valliant",     "name": "Valliant",            "state": "OK", "lat": 34.000, "lon": -95.100, "type": "Containerboard", "river": "Little River"},
+    {"id": "vicksburg",    "name": "Vicksburg",           "state": "MS", "lat": 32.430, "lon": -90.870, "type": "Containerboard", "river": "Yazoo / Mississippi", "label": "left"},
+    {"id": "reading",      "name": "Reading (ex-DS Smith)", "state": "PA", "lat": 40.320, "lon": -75.930, "type": "Recycled paper", "river": "Schuylkill River"}
+  ],
+  "flood_stage_ft": {
+    "USGS-SIM000": 18.0,
+    "USGS-SIM001": 17.0
+  }
+}
