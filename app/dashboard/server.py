@@ -18,7 +18,7 @@ from common import consumer, ensure_topics, running
 from mills import load
 
 TOPICS = ["mill.risk", "mill.alerts", "condense.metrics"]
-SOURCE_LABEL = os.getenv("SOURCE_LABEL", "LIVE: NWS + USGS public feeds")
+SOURCE_LABEL = (os.getenv("SOURCE_LABEL") or "LIVE: NWS + USGS public feeds")
 STATIC = Path(__file__).parent / "static"
 CFG = load()
 MILLS = [{k: m.get(k) for k in ("id", "name", "state", "lat", "lon", "type", "river", "label")} for m in CFG["mills"]]
@@ -67,7 +67,8 @@ def snapshot():
 
 
 async def events(request):
-    resp = web.StreamResponse(headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache"})
+    resp = web.StreamResponse(headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache",
+                                       "X-Accel-Buffering": "no"})  # stop proxies buffering the stream
     await resp.prepare(request)
     try:
         while True:
@@ -91,8 +92,10 @@ def main():
     app = web.Application()
     app.add_routes([web.get("/", index), web.get("/events", events),
                     web.get("/api/state", state), web.static("/static", STATIC)])
-    web.run_app(app, port=int(os.getenv("PORT", "8080")),
-                print=lambda *_: print("[dashboard] http://localhost:8080", flush=True))
+    port = int(os.getenv("PORT") or "8080")
+    # bind every interface so the platform's ingress can reach the page
+    web.run_app(app, host="0.0.0.0", port=port,
+                print=lambda *_: print(f"[dashboard] listening on 0.0.0.0:{port}", flush=True))
 
 
 if __name__ == "__main__":
