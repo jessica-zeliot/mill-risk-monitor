@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mill downtime risk, live on Condense</title>
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an operations-center wall screen for a paper company; calm, exact.
+   IDEA: every mill on one map, scored by the weather and rivers around it, with the pipeline that feeds the score drawn above.
+   COLOUR: night ground, a four-step risk ramp (green, amber, orange, red), river blue for gauges.
+   TYPE: Space Grotesk for figures and titles, Inter for text. LAYOUT: pipeline band on top, map left, board right. */
+:root{--bg:#0b1418;--panel:#111e24;--line:#1f3139;--ink:#e8f1f3;--mute:#8aa1a8;
+--low:#3fbf8a;--elev:#f2c14e;--high:#ff8a3d;--sev:#ff4d5e;--river:#4fb3ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,.big,.stage b,.score{font-family:"Space Grotesk",Inter,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px max(2vw,14px) 10px}
+h1{font-size:clamp(22px,2.4vw,32px);line-height:1.05;margin:0;font-weight:600;text-wrap:balance}
+.badge{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:99px;font-size:13px;font-weight:600;background:#13342a;color:#5ff0b0}
+.badge.sim{background:#3a2a10;color:#ffc35c}
+.badge i{width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.clock{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums;text-align:right;line-height:1.3}
+.clock b{color:var(--ink);font-weight:600}
+.pipe{display:flex;overflow-x:auto;padding:4px max(2vw,14px) 12px;align-items:stretch}
+.stage{flex:1 0 140px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.stage small{display:block;color:var(--mute);font-size:12px;line-height:1.3}
+.stage b{display:block;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stage.idle b{color:var(--mute)}
+.fan{flex:1.3 0 190px;display:grid;gap:6px}
+.fan .stage{padding:5px 12px}.fan .stage b{font-size:16px;display:inline;margin-right:8px}.fan .stage small{display:inline}
+.arrow{flex:0 0 30px;position:relative;align-self:center;height:4px;background:var(--line);overflow:hidden;border-radius:2px}
+.arrow::after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,#5ff0b0,transparent);animation:flow 1.1s linear infinite}
+.arrow.off::after{display:none}
+@keyframes flow{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+main{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:12px;padding:0 max(2vw,14px) 14px;height:calc(100vh - 168px);min-height:580px}
+#map{border-radius:12px;border:1px solid var(--line);background:#0e1a1f;min-height:420px}
+.board{overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding-right:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card h2{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 8px}
+.figs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fig .big{font-size:30px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig small{color:var(--mute);font-size:12.5px;display:block;line-height:1.35}
+.mills{list-style:none;margin:0;padding:0}
+.mills li{border-top:1px solid var(--line)}
+.mills button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:minmax(0,1fr) 44px 78px;gap:2px 10px;align-items:center;padding:7px 4px;min-height:44px}
+.mills button:hover,.mills button[aria-expanded=true]{background:#162830}
+.mills button:focus-visible{outline:2px solid #5ff0b0;outline-offset:-2px}
+.mills .nm{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mills .why{grid-column:1/4;color:var(--mute);font-size:12.5px;line-height:1.35}
+.score{font-size:18px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.chip{justify-self:end;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;color:#0b1418}
+.lv-Low{background:var(--low)}.lv-Elevated{background:var(--elev)}.lv-High{background:var(--high)}.lv-Severe{background:var(--sev)}
+.detail{padding:4px 4px 12px;font-size:13px}
+.detail h3{font-size:12px;color:var(--mute);font-weight:600;margin:10px 0 4px}
+.detail table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.detail td,.detail th{padding:3px 4px;border-top:1px solid var(--line);text-align:right;font-size:12.5px}
+.detail th{color:var(--mute);font-weight:500;border-top:0}
+.detail td:first-child,.detail th:first-child{text-align:left}
+.detail p{margin:2px 0}
+.feed{list-style:none;margin:0;padding:0;font-size:13px}
+.feed li{padding:7px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:86px minmax(0,1fr);gap:8px}
+.feed time{color:var(--mute);font-variant-numeric:tabular-nums;font-size:12.5px}
+.feed .hot{color:var(--sev);font-weight:600}.feed .ok{color:var(--low);font-weight:600}
+.empty{color:var(--mute);font-size:13px}.feed li.empty{display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--mute);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:10px;height:10px;border-radius:50%;display:inline-block}
+.fine{color:var(--mute);font-size:12px;margin:0}
+.leaflet-container{font:13px Inter,sans-serif}
+.leaflet-tooltip.ml{background:#0b1418dd;color:var(--ink);border:1px solid var(--line);box-shadow:none;font-weight:600;padding:2px 6px}
+.leaflet-tooltip.ml::before{display:none}
+@media(max-width:1050px){main{grid-template-columns:1fr;height:auto}#map{height:60vh}.board{overflow:visible}}
+@media(max-width:600px){.fig .big{font-size:24px}.clock{margin-left:0;text-align:left}}
+@media(prefers-reduced-motion:reduce){.arrow::after,.badge i{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mill downtime risk, live through Condense</h1>
+  <span class="badge" id="src"><i></i><span>Connecting…</span></span>
+  <span class="clock"><span id="dclock">Data time –</span><br><small id="dnote">International Paper US mills · public NWS and USGS data</small></span>
+</header>
+
+<section class="pipe" aria-label="Pipeline throughput">
+  <div class="fan">
+    <div class="stage" id="s-nws-input"><b>–</b><small>NWS alerts connector · polls/min</small></div>
+    <div class="stage" id="s-usgs-input"><b>–</b><small>USGS gauges connector · readings/min</small></div>
+  </div>
+  <div class="arrow"></div>
+  <div class="stage" id="s-mill-join"><small>Mill join transform</small><b>–</b><small>signals/min, one schema</small></div>
+  <div class="arrow"></div>
+  <div class="stage" id="s-risk"><small>Risk score + Alert</small><b>–</b><small>scores/min</small></div>
+  <div class="arrow"></div>
+  <div class="stage"><small>Mills scored</small><b id="m-mills">–</b><small id="m-gauges">gauges: –</small></div>
+</section>
+
+<main>
+  <div>
+    <div id="map" role="img" aria-label="Map of mills colored by downtime risk" style="height:calc(100% - 34px)"></div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="sw" style="background:var(--low)"></i>Low</span><span><i class="sw" style="background:var(--elev)"></i>Elevated</span>
+      <span><i class="sw" style="background:var(--high)"></i>High</span><span><i class="sw" style="background:var(--sev)"></i>Severe</span>
+      <span><i class="sw" style="background:var(--river);border-radius:2px"></i>River gauge</span>
+    </div>
+  </div>
+  <div class="board">
+    <div class="card figs">
+      <div class="fig"><div class="big" id="f-risk" style="color:var(--high)">–</div><small>mills at High or Severe risk now</small></div>
+      <div class="fig"><div class="big" id="f-lead">–</div><small id="f-lead2">longest warning before a storm reached a mill</small></div>
+      <div class="fig"><div class="big" id="f-alerts">–</div><small>NWS alerts active at mills</small></div>
+      <div class="fig"><div class="big" id="f-rise">–</div><small id="f-rise2">fastest river rise near a mill, 24 h</small></div>
+    </div>
+    <div class="card">
+      <h2>Mills by risk · select one for the reasons</h2>
+      <ul class="mills" id="mills"><li class="empty">Waiting for the first scores…</li></ul>
+    </div>
+    <div class="card"><h2>Risk alerts · raised at High, cleared below Elevated</h2><ul class="feed" id="feed"><li class="empty">No alerts yet.</li></ul></div>
+    <p class="fine">Demo on public data: National Weather Service alerts (api.weather.gov) and USGS Water Data gauges (api.waterdata.usgs.gov). Mill locations from public sources, approximate. Not affiliated with International Paper.</p>
+  </div>
+</main>
+
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script>
+{
+const css = getComputedStyle(document.documentElement);
+const LV = {Low: "--low", Elevated: "--elev", High: "--high", Severe: "--sev"};
+const col = lv => css.getPropertyValue(LV[lv] || "--low").trim();
+const RIVER = css.getPropertyValue("--river").trim();
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtN = n => n == null ? "–" : Math.round(n).toLocaleString();
+const ft = v => v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1) + " ft";
+const when = ts => ts == null ? "–" : new Date(ts).toLocaleString([], {weekday: "short", hour: "2-digit", minute: "2-digit"});
+
+const map = L.map("map", {preferCanvas: true}).setView([36.5, -92], 4);
+L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+  attribution: '&copy; OpenStreetMap contributors &copy; CARTO · NWS · USGS', maxZoom: 12}).addTo(map);
+const gaugeLayer = L.layerGroup().addTo(map), millLayer = L.layerGroup().addTo(map);
+const millMk = new Map(), gaugeMk = new Map();
+let fitted = false, open = null, last = null;
+
+function setStage(id, v) {
+  const el = document.getElementById("s-" + id); if (!el) return;
+  el.querySelector("b").textContent = v == null ? "–" : fmtN(v * 60);
+  el.classList.toggle("idle", !v);
+}
+
+function detail(m, r) {
+  if (!r) return `<div class="detail"><p class="empty">No data for this mill yet.</p></div>`;
+  const drv = r.drivers.length ? r.drivers.map(d =>
+    `<p><b>${esc(d.source)}</b> · ${esc(d.label)}${d.detail ? " · " + esc(d.detail) : ""} <span style="color:var(--mute)">(+${d.points})</span></p>`).join("")
+    : `<p class="empty">No active weather alerts and rivers are steady.</p>`;
+  const al = r.alerts.length ? `<h3>NWS alerts at the mill</h3>` + r.alerts.map(a =>
+    `<p>${esc(a.event)} · ${esc(a.severity)} · ${a.onset > r.ts ? "starts " + when(a.onset) : "in effect"}, ends ${when(a.ends)}<br><span style="color:var(--mute)">${esc(a.sender)}</span></p>`).join("") : "";
+  const g = r.gauges.length ? `<h3>River gauges within ${esc(Math.max(...r.gauges.map(x => Math.ceil(x.dist_km))))} km</h3>
+    <table><thead><tr><th>Gauge</th><th>Stage</th><th>6 h</th><th>24 h</th><th>Flood</th></tr></thead><tbody>` +
+    r.gauges.map(x => `<tr><td>${esc(x.name)}</td><td>${x.stage_ft.toFixed(1)} ft</td><td>${ft(x.rise6)}</td><td>${ft(x.rise24)}</td><td>${x.flood_stage ? x.flood_stage + " ft" : "–"}</td></tr>`).join("") +
+    `</tbody></table>` : `<h3>River gauges</h3><p class="empty">No USGS gauge reporting within range.</p>`;
+  return `<div class="detail"><h3>Why ${r.score}: weather ${r.weather}, river ${r.river}</h3>${drv}${al}${g}
+    <p class="fine" style="margin-top:8px">${esc(m.type)} · ${esc(m.river)} · score as of ${when(r.ts)}</p></div>`;
+}
+
+document.getElementById("mills").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  open = open === b.dataset.id ? null : b.dataset.id;
+  if (open) { const m = last.mills.find(x => x.id === open); map.flyTo([m.lat, m.lon], 8, {duration: .8}); }
+  render(last);
+});
+
+function render(d) {
+  last = d;
+  const sim = !d.source.startsWith("LIVE");
+  const src = document.getElementById("src");
+  src.classList.toggle("sim", sim); src.querySelector("span").textContent = d.source;
+  document.getElementById("dclock").innerHTML = d.data_ts ? `Data time <b>${esc(when(d.data_ts))}</b>${sim ? " (scenario clock)" : ""}` : "Data time –";
+
+  const M = d.metrics || {};
+  setStage("nws-input", M["nws-input"]?.out_rate);
+  setStage("usgs-input", M["usgs-input"]?.out_rate);
+  setStage("mill-join", M["mill-join"]?.out_rate);
+  setStage("risk", M.risk?.out_rate);
+  const fresh = Object.values(M).some(x => d.ts - x.ts < 8000);
+  document.querySelectorAll(".arrow").forEach(a => a.classList.toggle("off", !fresh));
+
+  const R = d.risk, rows = d.mills.map(m => [m, R[m.id]]);
+  const gauges = rows.flatMap(([, r]) => r ? r.gauges : []);
+  document.getElementById("m-mills").textContent = `${Object.keys(R).length} / ${d.mills.length}`;
+  document.getElementById("m-gauges").textContent = `river gauges streaming: ${gauges.length}`;
+
+  // map: gauges under mills
+  const seenG = new Set();
+  for (const g of gauges) {
+    seenG.add(g.id);
+    let mk = gaugeMk.get(g.id);
+    if (!mk) { mk = L.circleMarker([g.lat, g.lon], {radius: 4, color: RIVER, weight: 1, fillColor: RIVER, fillOpacity: .8}).addTo(gaugeLayer); gaugeMk.set(g.id, mk); }
+    const tip = `${esc(g.name)} · ${g.stage_ft.toFixed(1)} ft · 24 h ${ft(g.rise24)}`;
+    mk.getTooltip() ? mk.setTooltipContent(tip) : mk.bindTooltip(tip);
+  }
+  for (const [id, mk] of gaugeMk) if (!seenG.has(id)) { gaugeLayer.removeLayer(mk); gaugeMk.delete(id); }
+  for (const [m, r] of rows) {
+    const lv = r?.level || "Low", sc = r?.score ?? 0;
+    let mk = millMk.get(m.id);
+    if (!mk) {
+      mk = L.circleMarker([m.lat, m.lon], {weight: 2}).addTo(millLayer);
+      mk.on("click", () => { open = m.id; render(last); document.querySelector(`[data-id="${m.id}"]`)?.scrollIntoView({block: "nearest"}); });
+      millMk.set(m.id, mk);
+    }
+    mk.setStyle({radius: 7 + sc / 7, color: col(lv), fillColor: col(lv), fillOpacity: r ? .55 : .15, opacity: r ? 1 : .4});
+    // name labels stay on screen only for mills at Elevated or above, so the map stays readable
+    const perm = sc >= 25;
+    if (mk._perm !== perm) {
+      mk.unbindTooltip().bindTooltip("", {permanent: perm, direction: m.label || "right", offset: [m.label === "left" ? -8 : 8, 0], className: "ml"});
+      mk._perm = perm;
+    }
+    mk.setTooltipContent(`${esc(m.name)}${perm ? " · " + sc : ""}`);
+  }
+  if (!fitted) { fitted = true; map.invalidateSize(); map.fitBounds(L.latLngBounds(d.mills.map(m => [m.lat, m.lon])).pad(0.08)); }
+
+  // figures
+  const scored = rows.filter(([, r]) => r);
+  document.getElementById("f-risk").textContent = scored.length ? scored.filter(([, r]) => r.score >= 50).length : "–";
+  document.getElementById("f-alerts").textContent = scored.length ? scored.reduce((n, [, r]) => n + r.alerts.length, 0) : "–";
+  document.getElementById("f-lead").textContent = d.best_lead_h ? Math.round(d.best_lead_h) + " h" : "–";
+  let best = null;
+  for (const g of gauges) if (g.rise24 != null && (!best || g.rise24 > best.rise24)) best = g;
+  const rising = best && best.rise24 >= 0.5;
+  document.getElementById("f-rise").textContent = !best ? "–" : rising ? ft(best.rise24) : "Steady";
+  document.getElementById("f-rise2").textContent = rising ? `fastest 24 h river rise · ${best.name}` : "rivers near mills, 24 h change";
+
+  // list
+  rows.sort((a, b) => (b[1]?.score ?? -1) - (a[1]?.score ?? -1) || a[0].name.localeCompare(b[0].name));
+  document.getElementById("mills").innerHTML = rows.map(([m, r]) => {
+    const lv = r?.level || "Low", top = r?.drivers?.[0];
+    const why = !r ? "Waiting for data" : top ? `${top.label}${top.detail ? " · " + top.detail : ""}` + (r.drivers.length > 1 ? ` · +${r.drivers.length - 1} more` : "") : "All clear";
+    const isOpen = open === m.id;
+    return `<li><button data-id="${m.id}" aria-expanded="${isOpen}"><span class="nm">${esc(m.name)}, ${esc(m.state)}</span>
+      <span class="score">${r ? r.score : "–"}</span><span class="chip lv-${lv}">${r ? lv : "–"}</span><span class="why">${esc(why)}</span></button>
+      ${isOpen ? detail(m, r) : ""}</li>`;
+  }).join("");
+
+  // feed
+  const name = id => { const m = d.mills.find(x => x.id === id); return m ? `${m.name}, ${m.state}` : id; };
+  document.getElementById("feed").innerHTML = d.feed.length ? d.feed.map(a => a.state === "raised"
+    ? `<li><time>${esc(when(a.ts))}</time><span><span class="hot">${esc(a.level)} risk</span> · <b>${esc(name(a.mill_id))}</b> · score ${a.score}<br>${esc(a.drivers.map(x => x.label).join(", "))}${a.lead_h ? ` · <b>${Math.round(a.lead_h)} h before onset</b>` : ""}</span></li>`
+    : `<li><time>${esc(when(a.ts))}</time><span><span class="ok">Cleared</span> · ${esc(name(a.mill_id))} · after ${a.held_h} h</span></li>`).join("")
+    : `<li class="empty">No alerts yet.</li>`;
+}
+
+function connect() {
+  const es = new EventSource("/events");
+  es.onmessage = ev => { try { render(JSON.parse(ev.data)); } catch (err) { console.error(err); } };
+  es.onerror = () => { es.close(); setTimeout(connect, 2000); };
+}
+connect();
+}
+</script>
+</body>
+</html>
