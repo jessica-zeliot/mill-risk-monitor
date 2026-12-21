@@ -1,0 +1,147 @@
+[
+  {
+    "env_name": "APP",
+    "variable_type": "String",
+    "mandatory": true,
+    "about_variable": "Role this deployment runs: nws-input, usgs-input or scenario-input (Input Connector); mill-join or risk (Transform); dashboard (Output Connector, enable Expose HTTP(s) Server on port 8080)."
+  },
+  {
+    "env_name": "KAFKA_BROKERS",
+    "variable_type": "String",
+    "mandatory": true,
+    "default_value": "localhost:9092",
+    "about_variable": "Comma-separated list of Kafka broker addresses (host:port). KAFKA_BOOTSTRAP is also accepted for local runs."
+  },
+  {
+    "env_name": "KAFKA_USERNAME",
+    "variable_type": "String",
+    "mandatory": true,
+    "about_variable": "Username for Kafka SASL authentication (SCRAM-SHA-512 unless KAFKA_SASL_MECHANISM says otherwise)."
+  },
+  {
+    "env_name": "KAFKA_PASSWORD",
+    "variable_type": "Password",
+    "mandatory": true,
+    "about_variable": "Password for Kafka SASL authentication."
+  },
+  {
+    "env_name": "KAFKA_SECURITY_PROTOCOL",
+    "variable_type": "String",
+    "mandatory": false,
+    "about_variable": "Kafka security protocol. Leave empty for SASL_PLAINTEXT when a username is set, or PLAINTEXT when it is not. Set SASL_SSL for a TLS listener."
+  },
+  {
+    "env_name": "KAFKA_SASL_MECHANISM",
+    "variable_type": "String",
+    "mandatory": false,
+    "about_variable": "SASL mechanism. Leave empty for SCRAM-SHA-512, the Condense workspace default."
+  },
+  {
+    "env_name": "OUTPUT_TOPIC",
+    "variable_type": "Output Topic",
+    "mandatory": false,
+    "about_variable": "Topic to publish to. Defaults by role: nws-input writes nws.alerts.raw, usgs-input writes usgs.gauges.raw, mill-join writes mill.signals. Ignored by scenario-input, which writes both raw topics."
+  },
+  {
+    "env_name": "INPUT_TOPICS",
+    "variable_type": "String",
+    "mandatory": false,
+    "default_value": "nws.alerts.raw,usgs.gauges.raw",
+    "about_variable": "mill-join: comma-separated topics to consume."
+  },
+  {
+    "env_name": "INPUT_TOPIC",
+    "variable_type": "Input Topic",
+    "mandatory": false,
+    "default_value": "mill.signals",
+    "about_variable": "risk: topic of mill-keyed signals to score."
+  },
+  {
+    "env_name": "RISK_TOPIC",
+    "variable_type": "Output Topic",
+    "mandatory": false,
+    "default_value": "mill.risk",
+    "about_variable": "risk: topic for each mill's 0-100 risk score and reasons."
+  },
+  {
+    "env_name": "ALERT_TOPIC",
+    "variable_type": "Output Topic",
+    "mandatory": false,
+    "default_value": "mill.alerts",
+    "about_variable": "risk: topic for raised and cleared mill alerts."
+  },
+  {
+    "env_name": "METRICS_TOPIC",
+    "variable_type": "String",
+    "mandatory": false,
+    "default_value": "condense.metrics",
+    "about_variable": "Topic each stage writes its message rate to; the dashboard draws it as the pipeline strip."
+  },
+  {
+    "env_name": "HTTP_USER_AGENT",
+    "variable_type": "String",
+    "mandatory": false,
+    "default_value": "condense-mill-risk-demo/1.0",
+    "about_variable": "nws-input, usgs-input: User-Agent sent to the NWS and USGS APIs. NWS asks for an app name and contact email."
+  },
+  {
+    "env_name": "USGS_API_KEY",
+    "variable_type": "Password",
+    "mandatory": false,
+    "about_variable": "usgs-input: free USGS Water Data API key (https://api.waterdata.usgs.gov/signup). Without one USGS allows only a few requests an hour."
+  },
+  {
+    "env_name": "NWS_POLL_S",
+    "variable_type": "String",
+    "mandatory": false,
+    "about_variable": "nws-input: seconds between sweeps of all mills. Default 120 (scenario-input polls faster on its own)."
+  },
+  {
+    "env_name": "USGS_POLL_S",
+    "variable_type": "String",
+    "mandatory": false,
+    "about_variable": "usgs-input: seconds between gauge polls. Default 900 (scenario-input polls faster on its own)."
+  },
+  {
+    "env_name": "USGS_MAX_GAUGES_PER_MILL",
+    "variable_type": "String",
+    "mandatory": false,
+    "default_value": "3",
+    "about_variable": "usgs-input: nearest gauges kept per mill."
+  },
+  {
+    "env_name": "USGS_BACKFILL_H",
+    "variable_type": "String",
+    "mandatory": false,
+    "default_value": "26",
+    "about_variable": "usgs-input: hours of gauge history fetched at start-up to compute 24 h rises."
+  },
+  {
+    "env_name": "SIM_SPEED",
+    "variable_type": "String",
+    "mandatory": false,
+    "default_value": "240",
+    "about_variable": "scenario-input: scenario clock speed; 240 plays the 48-hour storm in 12 minutes."
+  },
+  {
+    "env_name": "SIM_START_H",
+    "variable_type": "String",
+    "mandatory": false,
+    "default_value": "0",
+    "about_variable": "scenario-input: scenario hour to start at, e.g. 8 for warnings already up."
+  },
+  {
+    "env_name": "SOURCE_LABEL",
+    "variable_type": "String",
+    "mandatory": false,
+    "default_value": "LIVE: NWS + USGS public feeds",
+    "about_variable": "dashboard: data-source badge text. Use 'SIMULATED: storm scenario replay' with scenario-input."
+  },
+  {
+    "env_name": "PORT",
+    "variable_type": "String",
+    "mandatory": false,
+    "default_value": "8080",
+    "about_variable": "dashboard: HTTP port to bind; must match the exposed port."
+  }
+]
