@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mill downtime risk, live on Condense</title>
-<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<script>
+// Condense serves the page under a sub-path (its Ingress Path), so every URL
+// below is relative to wherever the page itself was loaded from.
+document.write('<base href="' + location.pathname.replace(/\/?$/, "/") + '">');
+</script>
+<link rel="stylesheet" href="static/vendor/leaflet/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -124,7 +129,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:12px;padding:0 m
   </div>
 </main>
 
-<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="static/vendor/leaflet/leaflet.js"></script>
 <script>
 {
 const css = getComputedStyle(document.documentElement);
@@ -251,7 +256,7 @@ function render(d) {
 }
 
 function connect() {
-  const es = new EventSource("/events");
+  const es = new EventSource("events");
   es.onmessage = ev => { try { render(JSON.parse(ev.data)); } catch (err) { console.error(err); } };
   es.onerror = () => { es.close(); setTimeout(connect, 2000); };
 }
