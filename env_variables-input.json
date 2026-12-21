@@ -6,20 +6,20 @@
     "about_variable": "Role this deployment runs: nws-input, usgs-input or scenario-input (Input Connector); mill-join or risk (Transform); dashboard (Output Connector, enable Expose HTTP(s) Server on port 8080)."
   },
   {
-    "env_name": "KAFKA_BROKERS",
+    "env_name": "KAFKA_BOOTSTRAP",
     "variable_type": "String",
     "mandatory": true,
     "default_value": "localhost:9092",
     "about_variable": "Comma-separated list of Kafka broker addresses (host:port). KAFKA_BOOTSTRAP is also accepted for local runs."
   },
   {
-    "env_name": "KAFKA_USERNAME",
+    "env_name": "KAFKA_SASL_USERNAME",
     "variable_type": "String",
     "mandatory": true,
     "about_variable": "Username for Kafka SASL authentication (SCRAM-SHA-512 unless KAFKA_SASL_MECHANISM says otherwise)."
   },
   {
-    "env_name": "KAFKA_PASSWORD",
+    "env_name": "KAFKA_SASL_PASSWORD",
     "variable_type": "Password",
     "mandatory": true,
     "about_variable": "Password for Kafka SASL authentication."
