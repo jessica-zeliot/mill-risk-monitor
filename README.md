@@ -49,11 +49,14 @@ The Dockerfile at the repository root builds all three. In the IDE you can
 test a role before publishing: set `APP` in the ENVs panel and use **Test Your
 Application**.
 
-**Kafka connection.** Every role reads the broker from `KAFKA_BOOTSTRAP`, and
-for a secured cluster `KAFKA_SECURITY_PROTOCOL`, `KAFKA_SASL_MECHANISM`,
-`KAFKA_SASL_USERNAME` and `KAFKA_SASL_PASSWORD`. Check in the IDE's ENVs panel
-which names Condense provides and map them to these. If the names differ,
-tell Claude and the code can read Condense's names directly.
+**ENVs.** `env_variables.json` at the repository root declares every ENV the
+three applications read, with its type, whether it is required, its default
+and what it does; Condense shows these in the deployment form. Every role
+needs `APP` and the workspace Kafka settings `KAFKA_BROKERS`,
+`KAFKA_USERNAME` and `KAFKA_PASSWORD` (SCRAM-SHA-512 over SASL_PLAINTEXT
+unless `KAFKA_SECURITY_PROTOCOL` / `KAFKA_SASL_MECHANISM` say otherwise).
+`KAFKA_BOOTSTRAP` and `KAFKA_SASL_*` still work for local runs. An ENV left
+empty falls back to its default.
 
 ### 3. Deploy the pipeline
 
@@ -94,6 +97,7 @@ shows the same flow.
 | `NWS_POLL_S` | nws-input | 120 | seconds between full sweeps of all mills |
 | `USGS_POLL_S` | usgs-input | 900 | seconds between gauge polls (gauges report every 15 min) |
 | `USGS_MAX_GAUGES_PER_MILL` | usgs-input | 3 | nearest gauges kept per mill |
+| `USGS_SKIP_NAMES` | usgs-input | `\b(lock\|dam)\b` | regex of gauge names to skip; lock and dam gauges jump when operated, which is not a flood signal |
 | `SIM_SPEED` | scenario-input | 240 | scenario clock speed; 240 runs the 48-hour cycle in 12 minutes |
 | `SIM_START_H` | scenario-input | 0 | start partway into the storm, for example 8 for warnings already up |
 
@@ -132,6 +136,7 @@ stage reads it at start-up.
 
 ```
 Dockerfile                    one image for all roles
+env_variables.json            ENVs declared for Condense's deployment form
 app/main.py                   APP=<role> dispatcher
 app/connectors/nws_alerts_input.py    api.weather.gov /alerts/active?point=
 app/connectors/usgs_gauge_input.py    api.waterdata.usgs.gov OGC API (latest-continuous, continuous)
@@ -150,7 +155,7 @@ Weather alerts: National Weather Service API, public domain
 (https://www.weather.gov/documentation/services-web-api). River gauges: USGS
 Water Data OGC API, public domain (https://api.waterdata.usgs.gov/docs/ogcapi/),
 which replaces the legacy waterservices.usgs.gov service due to be retired in
-early 2027. Map tiles © OpenStreetMap contributors © CARTO. Leaflet 1.9.4
+early 2027. Map tiles © OpenStreetMap contributors (tile.openstreetmap.org, no key needed), darkened in CSS. Leaflet 1.9.4
 (BSD-2) is bundled under `app/dashboard/static/vendor/`. Not affiliated with
 International Paper.
 

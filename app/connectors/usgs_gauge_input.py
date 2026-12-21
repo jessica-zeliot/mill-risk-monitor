@@ -20,19 +20,23 @@ Without a key USGS allows only a few requests an hour; set USGS_API_KEY
 quick run. On Condense this is a custom input connector from Applications.
 """
 import os
+import re
 import time
 from datetime import datetime, timedelta, timezone
 
 from common import Metrics, dumps, ensure_topics, producer, running
 from mills import bbox, get_json, km, load
 
-BASE = os.getenv("USGS_BASE_URL", "https://api.waterdata.usgs.gov/ogcapi/v0").rstrip("/")
-KEY = os.getenv("USGS_API_KEY", "")
-POLL_S = float(os.getenv("USGS_POLL_S", "900"))
-MAX_GAUGES = int(os.getenv("USGS_MAX_GAUGES_PER_MILL", "3"))
-BACKFILL_H = float(os.getenv("USGS_BACKFILL_H", "26"))
+BASE = (os.getenv("USGS_BASE_URL") or "https://api.waterdata.usgs.gov/ogcapi/v0").rstrip("/")
+KEY = (os.getenv("USGS_API_KEY") or "")
+POLL_S = float((os.getenv("USGS_POLL_S") or "900"))
+MAX_GAUGES = int((os.getenv("USGS_MAX_GAUGES_PER_MILL") or "3"))
+BACKFILL_H = float((os.getenv("USGS_BACKFILL_H") or "26"))
+# Gauges at locks and dams read the pool, which jumps by feet whenever the
+# lock or gates are operated; that is not a flood signal, so skip them.
+SKIP = re.compile(os.getenv("USGS_SKIP_NAMES") or r"\b(lock|dam)\b", re.I)
 PARAM = "00065"   # gage height, feet
-OUT = os.getenv("OUTPUT_TOPIC", "usgs.gauges.raw")
+OUT = (os.getenv("OUTPUT_TOPIC") or "usgs.gauges.raw")
 HDR = {"X-Api-Key": KEY} if KEY else {}
 
 
@@ -58,15 +62,20 @@ def discover(cfg):
             if lat is None:
                 continue
             found[gid] = (gid, lat, lon, km(mill["lat"], mill["lon"], lat, lon))
-        near = sorted(found.values(), key=lambda g: g[3])[:MAX_GAUGES]
+        near = sorted(found.values(), key=lambda g: g[3])
         gauges = []
         for gid, lat, lon, _ in near:
+            if len(gauges) >= MAX_GAUGES:
+                break
             name = gid
             try:
                 loc = get_json(f"{BASE}/collections/monitoring-locations/items/{gid}", {"f": "json"}, HDR)
                 name = loc.get("properties", {}).get("monitoring_location_name") or gid
             except Exception:
                 pass
+            if SKIP.search(name):
+                print(f"[usgs-input] {mill['id']}: skipping {name} (lock/dam gauges jump when operated)", flush=True)
+                continue
             gauges.append((gid, name, lat, lon))
         out[mill["id"]] = gauges
         print(f"[usgs-input] {mill['id']}: {[g[1] for g in gauges] or 'no gauges in range'}", flush=True)
